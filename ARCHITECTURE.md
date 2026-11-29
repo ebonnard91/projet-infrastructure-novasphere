@@ -69,7 +69,7 @@ Ce que crée chaque partie :
 | **Chaîne de livraison** | GitHub Actions : sur PR, gitleaks, checkov, `fmt -check`, `validate`, puis `plan` dev et prod en commentaire ; au merge, `plan -out` puis `apply` du fichier en dev, puis prod derrière l'environnement GitHub `prod` protégé ; job de dérive `plan -detailed-exitcode` déclenchable | *Apply en local* : pas de trace, plafonné par le cahier des charges. *`apply` sans fichier de plan* : peut appliquer autre chose que ce qui a été relu |
 | **Identifiants de la CI** | Identifiants de session du lab dans les secrets du dépôt, renouvelés à chaque Start Lab | *Fédération OIDC* : création du fournisseur refusée dans le lab ; le modèle est écrit dans `ci_oidc_compte_classique.tf.exemple` et comparé dans SECURITE.md |
 
-Différences dev / prod, portées uniquement par les variables :
+Différences dev / prod, portées uniquement par les variables. Les fichiers `.tf` de `envs/dev` et `envs/prod` sont identiques, à la clé du backend près. Les valeurs viennent de `terraform.tfvars` en local (copié depuis `terraform.tfvars.example`, jamais commité) et des `TF_VAR_` dans les jobs de CI. Une précondition sur le paramètre SSM refuse un `environment` différent du nom du répertoire, pour qu'un environnement ne lise jamais le secret de l'autre.
 
 | Variable | dev | prod |
 |---|---|---|

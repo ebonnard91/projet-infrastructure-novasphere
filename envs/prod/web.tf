@@ -1,4 +1,3 @@
-
 module "web_stack" {
   #checkov:skip=CKV_TF_1:Version figee par tag, voir SECURITE.md section 3
   source = "git::https://github.com/ebonnard91/terraform-aws-web-stack.git?ref=v1.0.0"

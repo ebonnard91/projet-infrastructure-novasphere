@@ -12,13 +12,9 @@ module "web_stack" {
   instance_profile_name = var.instance_profile_name
   ssm_parameter_name    = aws_ssm_parameter.db_password.name
   domain_name           = var.domain_name
-  desired_capacity      = 2
+  desired_capacity      = var.desired_capacity
 
   depends_on = [
     aws_ssm_parameter.db_password
   ]
 }
-
-
-# aws acm request-certificate --domain-name dev.aero-nex.fr --validation-method DNS --region us-east-1
-# aws acm describe-certificate --region us-east-1 --certificate-arn <ARN> --query "Certificate.DomainValidationOptions[0].ResourceRecord"
