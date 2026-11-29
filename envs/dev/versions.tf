@@ -3,8 +3,8 @@ terraform {
 
   required_providers {
     aws = {
-      source = "hashicorp/aws" # Utiliser le provider AWS officiel de HashiCorp
-      version = "~> 6.0"  # Autoriser les versions 6... du provider AWS
+      source  = "hashicorp/aws" # Utiliser le provider AWS officiel de HashiCorp
+      version = "~> 6.0"        # Autoriser les versions 6... du provider AWS
     }
   }
 }
@@ -14,9 +14,9 @@ provider "aws" {
 
   default_tags {
     tags = {
-      Project = "NovaSphere" # Identifier le projet
-      ManagedBy = "Terraform" # Indiquer l'outil de gestion de l'infrastructure
-      Owner = var.owner # Identifier le référent AWS
+      Project     = "NovaSphere"    # Identifier le projet
+      ManagedBy   = "Terraform"     # Indiquer l'outil de gestion de l'infrastructure
+      Owner       = var.owner       # Identifier le référent AWS
       Environment = var.environment # Identifier l'environnement DEV ou PROD
     }
   }
