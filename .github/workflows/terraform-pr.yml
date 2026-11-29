@@ -5,7 +5,9 @@ name: terraform-pr
 
 on:
   pull_request:
-    branches: [main]
+    # dev : chaque branche feature/, fix/, docs/ est contrôlée avant d'entrer dans dev.
+    # main : la PR dev -> main est recontrôlée avant le déploiement.
+    branches: [dev, main]
 
 # Moindre privilège : lecture du code, écriture des commentaires de PR uniquement.
 permissions:

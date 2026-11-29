@@ -39,7 +39,7 @@ Si le référent AWS est absent, le suppléant crée son propre bucket, redéplo
 - **Une approbation d'un autre membre** est obligatoire. GitHub interdit d'approuver sa propre PR.
 - Un nouveau push annule les approbations : on relit à nouveau.
 - Pas de force-push ni de suppression de `main`. La règle s'applique aussi au propriétaire du dépôt.
-- Sur une PR vers `main`, ces checks doivent être verts : `Secrets (gitleaks)`, `Scan IaC (checkov)`, `fmt et validate (dev|prod)`, `plan (dev|prod)`.
+- Sur une PR vers `dev` comme vers `main`, ces checks doivent être verts : `Secrets (gitleaks)`, `Scan IaC (checkov)`, `fmt et validate (dev|prod)`, `plan (dev|prod)`.
 - Le relecteur **lit le plan posté en commentaire** avant d'approuver : nombre de ressources ajoutées, modifiées ou détruites, et aucune destruction inattendue.
 - La description de la PR dit ce qui change, pourquoi, et comment le vérifier.
 
