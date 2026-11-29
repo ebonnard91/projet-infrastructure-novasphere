@@ -1,3 +1,7 @@
+# Fichier identique dans envs/dev et envs/prod : les differences entre
+# environnements sont portees par les valeurs (terraform.tfvars en local,
+# TF_VAR_ dans les jobs de CI), jamais par le code.
+
 variable "aws_region" {
   description = "Region AWS de deploiement"
   type        = string
@@ -5,7 +9,7 @@ variable "aws_region" {
 }
 
 variable "owner" {
-  description = "Trigramme de l'etudiant, utilise pour nommer et tagger les ressources"
+  description = "Trigramme du referent AWS, utilise pour nommer et tagger les ressources"
   type        = string
 
   validation {
@@ -14,19 +18,29 @@ variable "owner" {
   }
 }
 
-variable "instance_type" {
-  description = "Type d'instance EC2"
-  type        = string
-  default     = "t3.micro"
-}
-
 variable "environment" {
-  description = "dev ou prod"
+  description = "Nom de l'environnement, egal au nom du repertoire (dev ou prod)"
   type        = string
 
   validation {
-    condition     = var.environment == "dev"
+    condition     = contains(["dev", "prod"], var.environment)
     error_message = "environment doit valoir dev ou prod."
+  }
+}
+
+variable "instance_type" {
+  description = "Type des instances EC2 (dev : t3.micro, prod : t3.small)"
+  type        = string
+}
+
+variable "desired_capacity" {
+  description = "Nombre d'instances souhaite dans l'Auto Scaling Group"
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.desired_capacity >= 2 && var.desired_capacity <= 4
+    error_message = "La capacite doit etre comprise entre 2 et 4."
   }
 }
 
@@ -37,7 +51,6 @@ variable "instance_profile_name" {
 }
 
 variable "domain_name" {
-  description = "Nom de domaine public de l'application (certificat ACM + listener HTTPS)"
+  description = "Nom de domaine public de l'application (dev : dev.aero-nex.fr, prod : app.aero-nex.fr)"
   type        = string
-  default     = "dev.aero-nex.fr"
 }
