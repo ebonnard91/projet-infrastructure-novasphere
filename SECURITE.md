@@ -2,7 +2,7 @@
 
 Ce document décrit où vivent les secrets du projet, comment la chaîne de livraison les protège, et comment les résultats des scans de sécurité sont traités. Il répond à l'exigence « Sécurité » du cahier des charges (section 2) et à la composante E de la notation.
 
-> **État du document** : la section 1 (sécurité des pipelines) est complète. Les sections 2 à 4 sont à compléter au fil du projet (marquées *à compléter*).
+Sommaire : 1. sécurité de la chaîne de livraison · 2. les secrets et où ils vivent · 3. résultats des scans et traitement · 4. politique IAM idéale de l'instance et écart OIDC.
 
 ---
 
@@ -13,7 +13,7 @@ Ce document décrit où vivent les secrets du projet, comment la chaîne de livr
 Deux workflows portent la chaîne. Chaque contrôle de sécurité est placé **avant** toute action qui touche AWS.
 
 ```text
-Pull request vers main  ──►  terraform-pr.yml
+Pull request vers dev ou main  ──►  terraform-pr.yml
    ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐
    │ gitleaks     │  │ checkov      │  │ fmt + validate   │   en parallèle,
    │ (secrets)    │  │ (scan IaC)   │  │ (dev, prod)      │   sans identifiants AWS
@@ -44,7 +44,7 @@ Merge sur main  ──►  terraform-apply.yml
 
 ### 1.2 gitleaks : détection de secrets
 
-- **Quand** : sur chaque pull request vers `main`.
+- **Quand** : sur chaque pull request vers `dev` ou `main`.
 - **Quoi** : l'action `gitleaks/gitleaks-action@v2` analyse **chaque commit de la PR**, et pas seulement l'état final des fichiers. Le checkout se fait avec `fetch-depth: 0` pour disposer de l'historique.
 - **Pourquoi l'historique** : un secret commité puis supprimé dans un commit suivant reste lisible dans Git. Le cahier des charges interdit un secret dans « l'historique Git », pas seulement dans le code.
 - **Ce qui est détecté** : clés AWS (`AKIA…`, `ASIA…`), jetons de session, clés privées, mots de passe dans des chaînes de connexion, et les autres motifs de la configuration par défaut de gitleaks.
@@ -61,7 +61,7 @@ Un faux positif se documente ici, dans la section 3, et s'ignore par un fichier 
 
 ### 1.3 checkov : analyse statique du code Terraform
 
-- **Quand** : sur chaque pull request vers `main`.
+- **Quand** : sur chaque pull request vers `dev` ou `main`.
 - **Quoi** : l'action `bridgecrewio/checkov-action@v12` scanne le répertoire `envs/` avec le framework `terraform`.
 - **Module de l'équipe inclus** : `download_external_modules: true` fait télécharger et analyser le module appelé par `?ref=vX.Y.Z`. C'est là que se trouvent les Security Groups, le Launch Template et l'ALB, donc l'essentiel des contrôles.
 - **Bloquant** : `soft_fail` reste à sa valeur par défaut, `false`. Une règle en échec bloque la PR.
@@ -163,8 +163,9 @@ Le backend S3 utilise le verrouillage natif (`use_lockfile = true`). Tous les `p
 ### 1.12 Vérifications à montrer au jury
 
 ```bash
-# Le mot de passe n'est pas dans le state (aucun résultat attendu)
-terraform state pull | grep -i -E "password|value_wo"
+# Le mot de passe n'est pas dans le state : seule ligne attendue "value_wo": null
+# (chercher "password" trouverait le NOM du paramètre, /novasphere/<env>/db_password)
+terraform state pull | grep -n '"value_wo"'
 
 # Le secret existe dans Parameter Store, chiffré, sans afficher sa valeur
 aws ssm describe-parameters --parameter-filters "Key=Name,Values=/novasphere/dev/db_password"
@@ -177,18 +178,126 @@ gitleaks git --verbose .
 
 ## 2. Les secrets et où ils vivent
 
-*À compléter* : inventaire complet (Parameter Store `/novasphere/<env>/…`, secrets GitHub, ce qui n'est pas un secret, comme le nom de l'environnement passé par `templatefile`), et preuve de lecture par l'instance sans affichage de la valeur.
+### 2.1 Inventaire
+
+| Élément | Secret ? | Où il vit | Écrit par | Lu par |
+|---|---|---|---|---|
+| Mot de passe applicatif dev | **oui** | secret GitHub `DB_PASSWORD_DEV`, puis Parameter Store `/novasphere/dev/db_password` (`SecureString`, clé gérée `aws/ssm`) | référent AWS (`gh secret set`, valeur générée sans affichage), puis Terraform (`value_wo`) | les instances dev, au démarrage |
+| Mot de passe applicatif prod | **oui** | secret GitHub `DB_PASSWORD_PROD`, puis Parameter Store `/novasphere/prod/db_password` | idem | les instances prod, au démarrage |
+| Identifiants de session du lab (clé, clé secrète, jeton) | **oui** | `~/.aws/credentials` du référent AWS, et secrets GitHub `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | AWS Academy à chaque Start Lab, recopiés par `scripts/ci-secrets.sh` | les jobs Terraform de la CI |
+| Clé privée du certificat HTTPS | **oui** | ACM uniquement : générée et conservée par AWS, jamais exportée | ACM | l'ALB |
+| Nom de l'environnement (`dev`, `prod`) | non | `TF_VAR_environment`, puis le script de démarrage par `templatefile` | CI | script de démarrage, pour construire le chemin du paramètre |
+| Chemin du paramètre `/novasphere/<env>/db_password` | non | script de démarrage (`templatefile`), state | Terraform | script de démarrage |
+| Trigramme `OWNER`, noms de domaine, nom du bucket de state, type d'instance | non | variable du dépôt, `TF_VAR_` des workflows, `terraform.tfvars.example` | équipe | Terraform |
+
+Ce qui ne contient **aucun** secret, et pourquoi :
+
+| Endroit | Garantie |
+|---|---|
+| Code et historique Git | aucune valeur dans le dépôt ; `terraform.tfvars`, `*.pem`, `.env` exclus par `.gitignore` ; gitleaks bloquant sur chaque PR (section 1.2) |
+| Plan et state | `db_password` est déclarée `ephemeral = true`, et `aws_ssm_parameter` l'écrit par l'argument en écriture seule `value_wo` : la valeur n'entre ni dans le plan ni dans le state |
+| Script de démarrage (`user_data`) | il reçoit le **nom** de l'environnement et le **chemin** du paramètre, jamais la valeur. Il est donc lisible sans risque dans le Launch Template |
+| Logs de CI | les secrets GitHub sont masqués (`***`) ; Terraform n'affiche pas une variable éphémère |
+| Instance | la valeur est lue dans une variable shell, testée, puis effacée (`unset`). Elle n'est écrite ni sur disque ni dans la page, et le script ne trace pas ses commandes (pas de `set -x`), donc rien dans `/var/log/cloud-init-output.log` |
+
+Un secret par environnement : la prod lit `/novasphere/prod/…`, jamais le chemin de dev. Une précondition sur `aws_ssm_parameter` refuse un `environment` différent du nom du répertoire (`envs/dev` ou `envs/prod`).
+
+### 2.2 Preuve de lecture sans affichage
+
+La page servie par l'ALB indique seulement l'état de la lecture : `Secret applicatif : lu depuis Parameter Store`, ou `ERREUR : lecture impossible`. Vérifications complémentaires, qui n'affichent jamais la valeur :
+
+```bash
+# Le paramètre existe et il est chiffré (sans --with-decryption : pas de valeur)
+aws ssm get-parameter --name /novasphere/dev/db_password --query "Parameter.[Name,Type,Version]"
+
+# Le state ne contient pas la valeur : attribut en écriture seule, seule ligne attendue "value_wo": null
+terraform -chdir=envs/dev state pull | grep -n '"value_wo"'
+
+# Le script de démarrage ne contient que le chemin du paramètre
+LT=$(aws autoscaling describe-auto-scaling-groups --auto-scaling-group-names novasphere-dev-web-asg \
+      --query "AutoScalingGroups[0].LaunchTemplate.LaunchTemplateId" --output text)
+aws ec2 describe-launch-template-versions --launch-template-id "$LT" --versions '$Latest' \
+  --query "LaunchTemplateVersions[0].LaunchTemplateData.UserData" --output text | base64 -d | grep -n ssm
+```
+
+### 2.3 Changer un secret
+
+- **Mot de passe applicatif** : nouvelle valeur dans `DB_PASSWORD_<ENV>` (`openssl rand -base64 24 | tr -d '\n' | gh secret set DB_PASSWORD_DEV`), puis incrémenter `value_wo_version` dans `secrets.tf` : c'est ce changement de version qui fait réécrire le paramètre. Les instances lisent la nouvelle valeur à leur prochain lancement (`aws autoscaling start-instance-refresh`).
+- **Identifiants du lab** : End Lab puis Start Lab, puis `scripts/ci-secrets.sh`.
 
 ## 3. Résultats des scans et traitement
 
-*À compléter après le premier run sur le code complet.*
+**Dernier run vérifié** : `terraform-pr` #17, le 29/11/2026, sur le commit `f7749b9` (branche `fix/alignement-envs`).
+
+| Job | Résultat |
+|---|---|
+| `Secrets (gitleaks)` | **succès** : aucune fuite détectée dans les commits de la PR |
+| `Scan IaC (checkov)` | **succès** : aucune règle en échec hors des écarts acceptés ci-dessous (scan de `envs/` et du module de l'équipe `v1.0.0`) |
+| `fmt et validate (dev)`, `(prod)` | succès |
+
+Dans ce run, les jobs `plan` ont échoué dès `terraform init`, avant tout scan. Cette étape dépend des identifiants de session du lab, valables 4 h : il faut relancer le run après un Start Lab et `scripts/ci-secrets.sh`.
+
+**À faire avant le gel** : scanner tout l'historique du dépôt en local, au-delà des seuls commits de chaque PR, avec `gitleaks git --verbose .`, et reporter le résultat ici (date, commit, nombre de fuites).
+
+Chaque règle checkov écartée l'est **dans le code**, sur la ressource, avec sa justification (`#checkov:skip=<ID>:<raison>`). Le tableau reprend chacune d'elles :
 
 | Outil | Règle | Ressource | Décision (corrigé / accepté) | Justification |
 |---|---|---|---|---|
+| checkov | `CKV_TF_1` (source de module sans empreinte de commit) | `module.vpc` (registre, `version = "6.8.0"`) et `module.web_stack` (`?ref=v1.0.0`), dev et prod | accepté | Versions figées : version exacte du registre, et tag du module de l'équipe qui n'est jamais déplacé (CONTRIBUTING.md, section 6). Une empreinte SHA rendrait les montées de version illisibles en relecture. |
 | checkov | `CKV2_AWS_12` (SG par défaut du VPC qui laisse passer du trafic) | `module.vpc.aws_vpc.this` (dev, prod) | accepté (faux positif) | Le module adopte le SG par défaut (`manage_default_security_group = true`) et lui retire toutes les règles (`default_security_group_ingress` et `_egress` vides, écrits explicitement dans `network.tf`). checkov ne suit pas ce lien à l'intérieur du module. Vérifiable après apply : `aws ec2 describe-security-groups --filters Name=vpc-id,Values=<vpc> Name=group-name,Values=default` ne renvoie aucune règle. |
 | checkov | `CKV_AWS_130` (subnet qui attribue une IP publique au lancement) | `module.vpc.aws_subnet.public` (dev, prod) | accepté | Pas de NAT Gateway (coût du lab) : les instances sont en subnet public et ont besoin d'une IP publique pour joindre SSM et les dépôts de paquets. Aucune entrée directe : le SG web n'accepte que le SG de l'ALB. Correction hors lab : subnets privés + NAT Gateway (voir ARCHITECTURE.md). |
-| gitleaks | | | | |
+| checkov | `CKV_AWS_337` (paramètre SSM sans clé KMS gérée par le client) | `aws_ssm_parameter.db_password` (dev, prod) | accepté | Chiffré par la clé gérée `aws/ssm`. Une clé KMS dédiée est facturée au mois et sa politique demande des droits IAM refusés dans le lab. Sur un compte classique : CMK, et `kms:Decrypt` dans le rôle d'instance (section 4). |
+| checkov | `CKV_AWS_260` (entrée depuis 0.0.0.0/0 sur le port 80) | `aws_vpc_security_group_ingress_rule.alb_http` (module) | accepté | Le listener 80 ne sert aucun contenu : il répond par une redirection 301 vers HTTPS. Le fermer casserait l'accès des visiteurs qui tapent l'adresse sans `https://`. |
+| checkov | `CKV_AWS_260` | `aws_vpc_security_group_ingress_rule.web_from_alb` (module) | accepté (faux positif) | La source de la règle est le security group de l'ALB (`referenced_security_group_id`), pas 0.0.0.0/0. |
+| checkov | `CKV_AWS_91` (journaux d'accès de l'ALB désactivés) | `aws_lb.this` (module) | accepté | Ils demandent un bucket S3 dédié avec une politique de bucket, et la ressource `aws_s3_bucket` est refusée dans le lab. |
+| checkov | `CKV_AWS_150` (protection contre la suppression de l'ALB désactivée) | `aws_lb.this` (module) | accepté | L'infrastructure est détruite à la fin de chaque session : la protection bloquerait `terraform destroy`. |
+| checkov | `CKV2_AWS_28` (ALB sans WAF) | `aws_lb.this` (module) | accepté | WAF facturé, hors périmètre d'un site vitrine statique dans le lab. |
+| checkov | `CKV_AWS_378` (target group en HTTP) | `aws_lb_target_group.this` (module) | accepté | Le TLS se termine sur l'ALB. Le trafic ALB vers instances reste dans le VPC, et le SG web n'accepte que le SG de l'ALB. |
+| gitleaks | aucune règle déclenchée | commits des PR (run #17) | — | Aucun `.gitleaksignore` : aucun faux positif à justifier. Scan complet de l'historique en local : voir ci-dessus. |
 
 ## 4. Politique IAM idéale de l'instance et écart OIDC
 
-*À compléter* : politique au moindre privilège (`ssm:GetParameter` sur `/novasphere/<env>/*` uniquement, `kms:Decrypt` sur la clé utilisée), comparée à `LabInstanceProfile` imposé par le lab ; différence entre identifiants statiques du lab et rôle OIDC d'un compte classique.
+### 4.1 Rôle de l'instance
+
+Dans le Learner Lab, la création de rôles IAM est refusée : les instances reçoivent le profil précréé `LabInstanceProfile` (rôle `LabRole`). C'est un rôle large, prévu pour tous les exercices du lab. Le rôle idéal est écrit, au format Terraform, dans `envs/<env>/iam_compte_classique.tf.exemple` (non appliqué) :
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LectureSecretEnvironnement",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:us-east-1:<compte>:parameter/novasphere/<env>/db_password"
+    }
+  ]
+}
+```
+
+S'y ajoutent la politique gérée `AmazonSSMManagedInstanceCore`, pour Session Manager, et une relation de confiance limitée au service `ec2.amazonaws.com`. Aucun `kms:Decrypt` n'est nécessaire tant que le paramètre est chiffré par la clé gérée `aws/ssm`, dont la politique autorise le déchiffrement via SSM pour les identités du compte. Avec une clé KMS dédiée, on ajouterait `kms:Decrypt` sur cette clé, sous la condition `kms:ViaService = ssm.us-east-1.amazonaws.com`.
+
+| | `LabInstanceProfile` (lab) | Rôle idéal (`iam_compte_classique.tf.exemple`) |
+|---|---|---|
+| Secrets lisibles | tous les paramètres du compte, y compris le secret de **l'autre** environnement | le seul paramètre `/novasphere/<env>/db_password` de son environnement |
+| Autres droits | large accès aux services du lab (EC2, S3…) | aucun, hors agent SSM |
+| Rôles distincts dev / prod | non, le même profil partout | oui, `novasphere-web-dev` et `novasphere-web-prod` |
+| Conséquence d'une instance compromise | accès étendu au compte du lab | lecture d'un seul secret |
+
+Ce qui limite le risque dans le lab : IMDSv2 obligatoire avec un saut maximum de 1, ce qui empêche le vol des identifiants du profil par SSRF. Le SG web n'accepte rien d'autre que l'ALB, aucun port SSH n'est ouvert, et l'infrastructure est détruite entre les sessions.
+
+### 4.2 Identifiants de la CI : statiques (lab) contre OIDC (compte classique)
+
+La fédération OIDC est impossible dans le lab, où la création du fournisseur est refusée. Le modèle cible est écrit dans `envs/<env>/ci_oidc_compte_classique.tf.exemple` (non appliqué).
+
+| | Lab : identifiants de session dans les secrets du dépôt | Compte classique : rôle OIDC |
+|---|---|---|
+| Ce qui est stocké dans GitHub | clé d'accès, clé secrète et jeton de session du référent AWS | rien : seulement l'ARN du rôle, qui n'est pas un secret |
+| Obtention des identifiants | recopiés à la main à chaque Start Lab (`scripts/ci-secrets.sh`) | le job demande un jeton OIDC à GitHub (`permissions: id-token: write`) et l'échange auprès de STS (`AssumeRoleWithWebIdentity`) |
+| Durée de vie | 4 h, pour toute la session du lab | 1 h au plus, pour un seul job |
+| Qui peut s'en servir | quiconque lit les secrets du dépôt : tout collaborateur, en modifiant un workflow | uniquement un workflow de **ce** dépôt, dans un contexte autorisé par la condition `sub` du rôle (`environment:<env>`, `pull_request`, `main`) |
+| Droits | ceux du référent dans le lab (`LabRole`) | ceux du rôle `novasphere-ci-<env>` : state de l'environnement, région `us-east-1`, chemin SSM de l'environnement |
+| Fuite | utilisable par n'importe qui jusqu'à expiration | un jeton volé expire vite et ne peut pas être rejoué hors de GitHub Actions |
+| Rotation | manuelle, à chaque Start Lab | automatique, à chaque job |
+
+Passer à OIDC sur un compte classique : appliquer le fichier `.exemple` une fois avec des droits d'administrateur, ajouter `id-token: write` aux workflows, remplacer les variables `AWS_*` par l'action `aws-actions/configure-aws-credentials` avec `role-to-assume`, puis supprimer les secrets `AWS_*` du dépôt. Les étapes sont détaillées en fin de fichier.

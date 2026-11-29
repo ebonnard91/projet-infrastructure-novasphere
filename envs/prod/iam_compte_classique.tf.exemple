@@ -1,0 +1,80 @@
+# =============================================================================
+# DOCUMENTAIRE : fichier NON charge par Terraform (extension .exemple).
+#
+# Role des instances web au moindre privilege, tel qu'on le deploierait sur un
+# compte AWS classique. Dans le Learner Lab, la creation de roles IAM est
+# refusee : les instances utilisent le profil precree LabInstanceProfile, bien
+# plus large (voir la comparaison dans SECURITE.md, section 4).
+#
+# Pour l'activer sur un compte classique : renommer en iam.tf, puis dans web.tf
+# remplacer
+#   instance_profile_name = var.instance_profile_name
+# par
+#   instance_profile_name = aws_iam_instance_profile.web.name
+#
+# Fichier identique dans envs/dev et envs/prod : chaque environnement a son role,
+# qui ne peut lire que le secret de son environnement.
+# =============================================================================
+
+data "aws_caller_identity" "current" {}
+
+# Seul le service EC2 peut prendre ce role, pour le compte des instances.
+data "aws_iam_policy_document" "web_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "web" {
+  name               = "novasphere-web-${var.environment}"
+  assume_role_policy = data.aws_iam_policy_document.web_trust.json
+}
+
+# Ce que fait le script de demarrage : lire UN parametre, celui de son
+# environnement. Pas de ssm:GetParameters*, pas de joker sur /novasphere/*.
+data "aws_iam_policy_document" "web_secret" {
+  statement {
+    sid       = "LectureSecretEnvironnement"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/novasphere/${var.environment}/db_password"]
+  }
+
+  # Le parametre est chiffre par la cle geree aws/ssm : sa politique de cle
+  # autorise deja le dechiffrement via SSM pour les identites du compte, aucun
+  # kms:Decrypt n'est necessaire ici. Avec une cle KMS dediee (CMK), on
+  # ajouterait :
+  #
+  # statement {
+  #   sid       = "DechiffrementViaSSM"
+  #   actions   = ["kms:Decrypt"]
+  #   resources = [aws_kms_key.ssm.arn]
+  #   condition {
+  #     test     = "StringEquals"
+  #     variable = "kms:ViaService"
+  #     values   = ["ssm.${var.aws_region}.amazonaws.com"]
+  #   }
+  # }
+}
+
+resource "aws_iam_role_policy" "web_secret" {
+  name   = "lecture-secret-${var.environment}"
+  role   = aws_iam_role.web.id
+  policy = data.aws_iam_policy_document.web_secret.json
+}
+
+# Session Manager (shell sans SSH ni paire de cles) : politique geree par AWS,
+# limitee a l'agent SSM (ssm, ssmmessages, ec2messages).
+resource "aws_iam_role_policy_attachment" "web_ssm_core" {
+  role       = aws_iam_role.web.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+resource "aws_iam_instance_profile" "web" {
+  name = "novasphere-web-${var.environment}"
+  role = aws_iam_role.web.name
+}

@@ -9,9 +9,11 @@ module "web_stack" {
   ami_id = data.aws_ami.debian.id
   instance_type = var.instance_type
   instance_profile_name = var.instance_profile_name
-  ssm_parameter_name = aws_ssm_parameter.db_password.name # Transmettre le nom du paramètre SSM contenant le secret
-  domain_name = var.domain_name
-  desired_capacity = var.desired_capacity
+  ssm_parameter_name    = aws_ssm_parameter.db_password.name
+  domain_name           = var.domain_name
+  desired_capacity      = var.desired_capacity
+  # Cahier des charges : ASG d'au moins deux instances. Le module vaut 1 par defaut.
+  min_size = 2
 
   depends_on = [
     aws_ssm_parameter.db_password # Attendre la création du paramètre SSM avant de déployer le module web
