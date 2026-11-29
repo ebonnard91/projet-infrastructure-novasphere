@@ -118,14 +118,10 @@ Un secret par environnement : la prod ne lit jamais le secret de dev. Terraform 
 La CI travaille dans le lab du référent AWS avec ses identifiants de session. Après chaque **Start Lab**, et juste avant la soutenance, les recopier dans les secrets du dépôt (après l'étape 1) :
 
 ```bash
-aws configure get aws_access_key_id     | tr -d '\n' | gh secret set AWS_ACCESS_KEY_ID
-aws configure get aws_secret_access_key | tr -d '\n' | gh secret set AWS_SECRET_ACCESS_KEY
-aws configure get aws_session_token     | tr -d '\n' | gh secret set AWS_SESSION_TOKEN
-
-gh secret list   # les trois secrets doivent avoir la date du jour
+scripts/ci-secrets.sh
 ```
 
-Les valeurs passent par un tube : elles n'apparaissent ni à l'écran ni dans l'historique du shell.
+Le script vérifie que les identifiants sont valides (`aws sts get-caller-identity`), envoie `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` et `AWS_SESSION_TOKEN` à GitHub, puis liste les trois secrets avec leur date de mise à jour. Les valeurs passent par un tube : elles n'apparaissent ni à l'écran ni dans l'historique du shell. Autre profil AWS : `AWS_PROFILE=<profil> scripts/ci-secrets.sh`.
 
 ## 5. Déployer
 
