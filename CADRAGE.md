@@ -15,7 +15,7 @@ Une page, remise à l'intervenant avant le premier `terraform plan`, puis versio
 
 **Learner Lab de l'équipe** (référent AWS) : Massimo Izzi **Suppléant** : Quentin Gouby-Ollivier
 
-**Dépôts publics** : projet https://github.com/ebonnard91/projet-infrastructure-novasphere module https://github.com/ebonnard91/terraform-aws-security-group ; collaborateurs : les membres et l'intervenant, personne d'autre (ils accèdent aux secrets de la CI)
+**Dépôts publics** : projet https://github.com/ebonnard91/projet-infrastructure-novasphere module https://github.com/ebonnard91/terraform-aws-web-stack ; collaborateurs : les membres et l'intervenant, personne d'autre (ils accèdent aux secrets de la CI)
 
 ## Le contexte (quatre lignes)
 
@@ -28,7 +28,7 @@ Une page, remise à l'intervenant avant le premier `terraform plan`, puis versio
 
 ## L'extension choisie (une seule)
 
-- [x] HTTPS (certificat importé dans ACM, listener 443)
+- [x] HTTPS (certificat ACM, listener 443)
 - [ ] Administration sans SSH (SSM Run Command, sans paire de clés)
 - [ ] Base de données (RDS)
 - [ ] Image préconstruite (Packer)
@@ -39,11 +39,11 @@ Une page, remise à l'intervenant avant le premier `terraform plan`, puis versio
 
 **Ce qu'elle exige en plus du socle** (ressources, coût horaire, temps estimé) :
 
-Un certificat auto-signé importé dans ACM, un listener 443 sur l'ALB avec redirection du port 80 vers HTTPS et une règle 443 dans le security group, pour un surcoût d'environ 0 $/h et environ 5 h de travail.
+Un certificat ACM public par environnement (`dev.aero-nex.fr`, `app.aero-nex.fr`), validé par DNS : l'équipe dispose du domaine `aero-nex.fr`, dont le DNS est géré chez le registrar, hors AWS. S'y ajoutent un listener 443 sur l'ALB avec redirection du port 80 vers HTTPS, et une règle 443 dans le security group de l'ALB. Deux CNAME par environnement sont à créer chez le registrar : un pour la validation ACM, une seule fois par lab, et un vers l'ALB, après chaque redéploiement. Surcoût d'environ 0 $/h (certificat ACM public gratuit), environ 5 h de travail. Détail et limites : ARCHITECTURE.md, section 3.
 
 ## Ce que l'équipe écarte, et pourquoi
 
-L'équipe écarte le nom de domaine avec Route 53 (impossible à obtenir dans le Learner Lab) ainsi que les autres extensions comme RDS, Packer ou Ansible, inutiles pour un site vitrine statique, puisqu'une seule extension est autorisée.
+L'équipe écarte la zone hébergée Route 53 (facturée au mois alors que le lab est détruit entre les sessions ; le domaine reste chez le registrar) et le certificat autosigné importé dans ACM (alerte du navigateur à la démonstration, clé privée à stocker quelque part). Elle écarte aussi les autres extensions comme RDS, Packer ou Ansible, inutiles pour un site vitrine statique, puisqu'une seule extension est autorisée.
 
 ## Validation
 
