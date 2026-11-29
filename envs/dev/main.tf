@@ -1,4 +1,3 @@
-
 # Recherche de l'AMI Debian 12
 data "aws_ami" "debian" {
   most_recent = true
@@ -10,7 +9,7 @@ data "aws_ami" "debian" {
   }
 
   filter {
-    name   = "virtualization-type"
+    name   = "virtualization-type" 
     values = ["hvm"]
   }
 }
