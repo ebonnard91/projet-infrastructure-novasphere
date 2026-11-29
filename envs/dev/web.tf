@@ -13,6 +13,8 @@ module "web_stack" {
   ssm_parameter_name    = aws_ssm_parameter.db_password.name
   domain_name           = var.domain_name
   desired_capacity      = var.desired_capacity
+  # Cahier des charges : ASG d'au moins deux instances. Le module vaut 1 par defaut.
+  min_size = 2
 
   depends_on = [
     aws_ssm_parameter.db_password
