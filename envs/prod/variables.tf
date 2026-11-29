@@ -1,7 +1,3 @@
-
-# Conserver un code identique dans DEV et PROD
-# Gérer les différences avec terraform.tfvars ou TF_VAR_
-
 variable "aws_region" {
   description = "Region AWS de deploiement"
   type        = string # Définir la variable comme une chaîne de caractères
@@ -31,7 +27,7 @@ variable "environment" {
 variable "instance_type" {
   description = "Type des instances EC2"
   type        = string
-  default     = "t3.micro" # Utiliser des instances t3.micro par défaut
+  default     = "t3.small" # Utiliser des instances t3.micro par défaut
 }
 
 variable "desired_capacity" {
@@ -54,7 +50,7 @@ variable "instance_profile_name" {
 variable "domain_name" {
   description = "Nom de domaine public de l'application (dev : dev.aero-nex.fr, prod : app.aero-nex.fr)"
   type        = string
-  default     = "dev.aero-nex.fr" # Utiliser le domaine DEV par défaut
+  default     = "app.aero-nex.fr" # Utiliser le domaine DEV par défaut
 }
 
 variable "ami_owner" {

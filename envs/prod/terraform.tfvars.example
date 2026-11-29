@@ -1,5 +1,5 @@
 owner = "miz" # Identifier le référent AWS
-environment = "prod"# Définir l'environnement DEV
+environment = "prod"# Définir l'environnement PROD
 aws_region = "us-east-1" # Sélectionner la région AWS
 instance_type = "t3.micro" # Choisir le type d'instance EC2
 desired_capacity = 2 # Définir le nombre d'instances souhaité
