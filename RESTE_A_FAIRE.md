@@ -81,7 +81,7 @@ Gravité : **C** critique (plafonne une composante), **É** élevée (point du s
 
 ## 3. Signatures
 
-Fiche établie en fin de séance 9, le ____________.
+Fiche établie en fin de séance 9, le 29/11/2026.
 
 | Membre | Rôle | Signature |
 |---|---|---|
