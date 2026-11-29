@@ -13,7 +13,7 @@ Ce document décrit où vivent les secrets du projet, comment la chaîne de livr
 Deux workflows portent la chaîne. Chaque contrôle de sécurité est placé **avant** toute action qui touche AWS.
 
 ```text
-Pull request vers main  ──►  terraform-pr.yml
+Pull request vers dev ou main  ──►  terraform-pr.yml
    ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐
    │ gitleaks     │  │ checkov      │  │ fmt + validate   │   en parallèle,
    │ (secrets)    │  │ (scan IaC)   │  │ (dev, prod)      │   sans identifiants AWS
@@ -44,7 +44,7 @@ Merge sur main  ──►  terraform-apply.yml
 
 ### 1.2 gitleaks : détection de secrets
 
-- **Quand** : sur chaque pull request vers `main`.
+- **Quand** : sur chaque pull request vers `dev` ou `main`.
 - **Quoi** : l'action `gitleaks/gitleaks-action@v2` analyse **chaque commit de la PR**, et pas seulement l'état final des fichiers. Le checkout se fait avec `fetch-depth: 0` pour disposer de l'historique.
 - **Pourquoi l'historique** : un secret commité puis supprimé dans un commit suivant reste lisible dans Git. Le cahier des charges interdit un secret dans « l'historique Git », pas seulement dans le code.
 - **Ce qui est détecté** : clés AWS (`AKIA…`, `ASIA…`), jetons de session, clés privées, mots de passe dans des chaînes de connexion, et les autres motifs de la configuration par défaut de gitleaks.
@@ -61,7 +61,7 @@ Un faux positif se documente ici, dans la section 3, et s'ignore par un fichier 
 
 ### 1.3 checkov : analyse statique du code Terraform
 
-- **Quand** : sur chaque pull request vers `main`.
+- **Quand** : sur chaque pull request vers `dev` ou `main`.
 - **Quoi** : l'action `bridgecrewio/checkov-action@v12` scanne le répertoire `envs/` avec le framework `terraform`.
 - **Module de l'équipe inclus** : `download_external_modules: true` fait télécharger et analyser le module appelé par `?ref=vX.Y.Z`. C'est là que se trouvent les Security Groups, le Launch Template et l'ALB, donc l'essentiel des contrôles.
 - **Bloquant** : `soft_fail` reste à sa valeur par défaut, `false`. Une règle en échec bloque la PR.
