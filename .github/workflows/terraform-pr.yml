@@ -5,7 +5,9 @@ name: terraform-pr
 
 on:
   pull_request:
-    branches: [main]
+    # dev : chaque branche feature/, fix/, docs/ est contrôlée avant d'entrer dans dev.
+    # main : la PR dev -> main est recontrôlée avant le déploiement.
+    branches: [dev, main]
 
 # Moindre privilège : lecture du code, écriture des commentaires de PR uniquement.
 permissions:
@@ -94,6 +96,9 @@ jobs:
       # terraform.tfvars n'est jamais commité : les valeurs passent par TF_VAR_.
       TF_VAR_environment: ${{ matrix.env }}
       TF_VAR_owner: ${{ vars.OWNER }}
+      # Valeurs propres à chaque environnement : le code de envs/dev et envs/prod est identique.
+      TF_VAR_instance_type: ${{ matrix.env == 'prod' && 't3.small' || 't3.micro' }}
+      TF_VAR_domain_name: ${{ matrix.env == 'prod' && 'app.aero-nex.fr' || 'dev.aero-nex.fr' }}
       # Un secret par environnement : DB_PASSWORD_DEV / DB_PASSWORD_PROD.
       # Un secret absent donne une valeur vide (le plan échoue), jamais celui de l'autre env.
       TF_VAR_db_password: ${{ secrets[format('DB_PASSWORD_{0}', matrix.env)] }}

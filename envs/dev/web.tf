@@ -2,7 +2,7 @@ module "web_stack" {
   #checkov:skip=CKV_TF_1:Version figee par tag, voir SECURITE.md section 3
   source = "git::https://github.com/ebonnard91/terraform-aws-web-stack.git?ref=v1.0.0"
 
-  project_name          = "novasphere"
+  project_name          = var.project_name # Transmettre le nom du projet au module web
   environment           = var.environment
   aws_region            = var.aws_region
   vpc_id                = module.vpc.vpc_id
@@ -12,13 +12,11 @@ module "web_stack" {
   instance_profile_name = var.instance_profile_name
   ssm_parameter_name    = aws_ssm_parameter.db_password.name
   domain_name           = var.domain_name
-  desired_capacity      = 2
+  desired_capacity      = var.desired_capacity
+  # Cahier des charges : ASG d'au moins deux instances. Le module vaut 1 par defaut.
+  min_size = 2
 
   depends_on = [
-    aws_ssm_parameter.db_password
+    aws_ssm_parameter.db_password # Attendre la création du paramètre SSM avant de déployer le module web
   ]
 }
-
-
-# aws acm request-certificate --domain-name dev.aero-nex.fr --validation-method DNS --region us-east-1
-# aws acm describe-certificate --region us-east-1 --certificate-arn <ARN> --query "Certificate.DomainValidationOptions[0].ResourceRecord"

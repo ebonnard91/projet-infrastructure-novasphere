@@ -92,6 +92,8 @@ jobs:
         working-directory: envs/prod
     env:
       TF_VAR_environment: prod
+      TF_VAR_instance_type: t3.small
+      TF_VAR_domain_name: app.aero-nex.fr
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD_PROD }}
     steps:
       - uses: actions/checkout@v4
@@ -128,6 +130,8 @@ jobs:
         working-directory: envs/dev
     env:
       TF_VAR_environment: dev
+      TF_VAR_instance_type: t3.micro
+      TF_VAR_domain_name: dev.aero-nex.fr
       TF_VAR_db_password: ${{ secrets.DB_PASSWORD_DEV }}
     steps:
       - uses: actions/checkout@v4
