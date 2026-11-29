@@ -1,27 +1,27 @@
 
 variable "aws_region" {
   description = "Region AWS de deploiement"
-  type = string # Définir la variable comme une chaîne de caractères
-  default = "us-east-1" # Définir la région AWS par défaut
+  type        = string      # Définir la variable comme une chaîne de caractères
+  default     = "us-east-1" # Définir la région AWS par défaut
 }
 
 variable "owner" {
   description = "Trigramme du referent AWS, utilise pour nommer et tagger les ressources"
-  type = string # Définir le trigramme comme une chaîne de caractères
+  type        = string # Définir le trigramme comme une chaîne de caractères
 
   validation {
-    condition = can(regex("^[a-z]{3}$", var.owner)) # Vérifier que le trigramme contient exactement trois lettres minuscules
+    condition     = can(regex("^[a-z]{3}$", var.owner))                       # Vérifier que le trigramme contient exactement trois lettres minuscules
     error_message = "Le trigramme doit etre compose de 3 lettres minuscules." # Afficher un message en cas de valeur invalide
   }
 }
 
 variable "environment" {
   description = "Nom de l'environnement, egal au nom du repertoire (dev ou prod)"
-  type = string # Définir le nom de l'environnement comme une chaîne de caractères
+  type        = string # Définir le nom de l'environnement comme une chaîne de caractères
 
   validation {
-    condition = contains(["dev", "prod"], var.environment) # Autoriser uniquement les environnements dev et prod
-    error_message = "environment doit valoir dev ou prod." # Afficher une erreur si l'environnement est invalide
+    condition     = contains(["dev", "prod"], var.environment) # Autoriser uniquement les environnements dev et prod
+    error_message = "environment doit valoir dev ou prod."     # Afficher une erreur si l'environnement est invalide
   }
 }
 
@@ -33,19 +33,19 @@ variable "instance_type" {
 
 variable "desired_capacity" {
   description = "Nombre d'instances souhaite dans l'Auto Scaling Group"
-  type = number # Définir la capacité comme une valeur numérique
-  default = 2 # Prévoir deux instances EC2 par défaut
+  type        = number # Définir la capacité comme une valeur numérique
+  default     = 2      # Prévoir deux instances EC2 par défaut
 
   validation {
-    condition = var.desired_capacity >= 2 && var.desired_capacity <= 4 # Autoriser une capacité comprise entre 2 et 4 instances
-    error_message = "La capacite doit etre comprise entre 2 et 4." # Afficher une erreur si la capacité est invalide
+    condition     = var.desired_capacity >= 2 && var.desired_capacity <= 4 # Autoriser une capacité comprise entre 2 et 4 instances
+    error_message = "La capacite doit etre comprise entre 2 et 4."         # Afficher une erreur si la capacité est invalide
   }
 }
 
 variable "instance_profile_name" {
   description = "Profil d'instance des serveurs web. Learner Lab : LabInstanceProfile, precree (creation de roles IAM refusee)."
-  type = string  # Définir le nom du profil IAM comme une chaîne de caractères
-  default = "LabInstanceProfile" # Utiliser le profil IAM précréé du Learner Lab
+  type        = string               # Définir le nom du profil IAM comme une chaîne de caractères
+  default     = "LabInstanceProfile" # Utiliser le profil IAM précréé du Learner Lab
 }
 
 variable "domain_name" {
