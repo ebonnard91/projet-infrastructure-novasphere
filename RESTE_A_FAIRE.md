@@ -5,7 +5,7 @@ Fiche nominative du Groupe 2 (5SRC 2), écrite en fin de séance 9, puis tenue �
 Règles détaillées (commits, relecture, secrets) : [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
-
+## PRES PROJET
 ## 1. Méthode de fonctionnement
 
 ### 1.1 Point d'équipe : répartir les tâches
