@@ -13,3 +13,4 @@ data "aws_ami" "debian" {
     values = [var.ami_virtualization_type] # Sélectionner le type de virtualisation défini
   }
 }
+##TEST
